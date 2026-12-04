@@ -15,15 +15,58 @@ import (
 )
 
 type UpdateUserRequest struct {
-	Username  string  `json:"username"`
-	Email     string  `json:"email"`
-	FirstName *string `json:"firstName"`
-	LastName  *string `json:"lastName"`
-	Avatar    *string `json:"avatar"`
-	Role      string  `json:"role"`
-	Active    *bool   `json:"active"`
-	Node      *uint   `json:"node"`
-	Password  string  `json:"password"`
+	Username  string          `json:"username"`
+	Email     string          `json:"email"`
+	FirstName *string         `json:"firstName"`
+	LastName  *string         `json:"lastName"`
+	Avatar    *string         `json:"avatar"`
+	Role      string          `json:"role"`
+	Active    *bool           `json:"active"`
+	Node      json.RawMessage `json:"node"`
+	NodeID    *string         `json:"node_id"`
+	Password  string          `json:"password"`
+}
+
+// parseFlexibleNode extracts a nullable node ID from JSON (supports null, int, {"id": N}, or numeric string).
+func parseFlexibleNode(raw json.RawMessage) (*uint, bool, error) {
+	trimmed := strings.TrimSpace(string(raw))
+	if trimmed == "" || trimmed == "null" {
+		return nil, true, nil
+	}
+
+	var idVal uint
+	if err := json.Unmarshal(raw, &idVal); err == nil {
+		if idVal == 0 {
+			return nil, true, nil
+		}
+		return &idVal, false, nil
+	}
+
+	var strVal string
+	if err := json.Unmarshal(raw, &strVal); err == nil {
+		strVal = strings.TrimSpace(strVal)
+		if strVal == "" || strVal == "0" {
+			return nil, true, nil
+		}
+		parsed, err := strconv.ParseUint(strVal, 10, 32)
+		if err != nil {
+			return nil, false, err
+		}
+		v := uint(parsed)
+		return &v, false, nil
+	}
+
+	var objVal struct {
+		ID *uint `json:"id"`
+	}
+	if err := json.Unmarshal(raw, &objVal); err == nil {
+		if objVal.ID == nil || *objVal.ID == 0 {
+			return nil, true, nil
+		}
+		return objVal.ID, false, nil
+	}
+
+	return nil, false, strconv.ErrSyntax
 }
 
 // GetUserByID fetches a user by ID
@@ -175,8 +218,34 @@ func UpdateUser(c *gin.Context) {
 		updates["avatar"] = avatarVal
 	}
 
-	if req.Node != nil {
-		updates["node"] = *req.Node
+	if len(req.Node) > 0 {
+		parsedID, cleared, err := parseFlexibleNode(req.Node)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"message": "Invalid node value"})
+			return
+		}
+		if cleared || parsedID == nil {
+			updates["node"] = nil
+			updates["node_id"] = ""
+		} else {
+			updates["node"] = *parsedID
+			updates["node_id"] = strconv.FormatUint(uint64(*parsedID), 10)
+		}
+	} else if req.NodeID != nil {
+		trimmed := strings.TrimSpace(*req.NodeID)
+		if trimmed == "" || trimmed == "0" {
+			updates["node"] = nil
+			updates["node_id"] = ""
+		} else {
+			parsed, err := strconv.ParseUint(trimmed, 10, 32)
+			if err != nil {
+				c.JSON(http.StatusBadRequest, gin.H{"message": "Invalid node_id value"})
+				return
+			}
+			v := uint(parsed)
+			updates["node"] = v
+			updates["node_id"] = strconv.FormatUint(uint64(v), 10)
+		}
 	}
 
 	tx := db.DB.Begin()
@@ -190,6 +259,7 @@ func UpdateUser(c *gin.Context) {
 	// Update password if provided
 	if req.Password != "" {
 		if err := utils.ValidatePasswordStrength(req.Password); err != nil {
+			tx.Rollback()
 			c.JSON(http.StatusBadRequest, gin.H{"message": err.Error()})
 			return
 		}
@@ -216,11 +286,12 @@ func UpdateUser(c *gin.Context) {
 		return
 	}
 
-	db.DB.First(&user, uint(id))
+	var updatedUser models.User
+	db.DB.First(&updatedUser, uint(id))
 
-	recordUserAuditAndNotify(c, "PATCH", "users", "/api/users/"+idStr, "User updated: "+user.Username, "mdi-account-edit", updates)
+	recordUserAuditAndNotify(c, "PATCH", "users", "/api/users/"+idStr, "User updated: "+updatedUser.Username, "mdi-account-edit", updates)
 
-	c.JSON(http.StatusOK, user)
+	c.JSON(http.StatusOK, updatedUser)
 }
 
 func recordUserAuditAndNotify(c *gin.Context, action, entity, url, message, icon string, payload interface{}) {

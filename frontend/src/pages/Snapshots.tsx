@@ -9,7 +9,7 @@ import {
   AlertCircle,
   Save
 } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
+import { useAuth, getUserNodeId } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useConfirm } from '../context/ConfirmContext';
 
@@ -34,9 +34,11 @@ export const Snapshots: React.FC = () => {
   const [history, setHistory] = useState<SnapshotHistory[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(true);
 
+  const activeNodeId = getUserNodeId(user);
+
   useEffect(() => {
     fetchHistory();
-  }, [user?.node]);
+  }, [activeNodeId]);
 
   const fetchHistory = async () => {
     setLoadingHistory(true);
@@ -71,7 +73,7 @@ export const Snapshots: React.FC = () => {
         await axios.post('/api/snapshots', {
           name: snapshotName,
           data: backupData,
-          node_name: user?.node ? `Node ${user.node}` : 'Default'
+          node_name: user?.node?.name || (activeNodeId ? `Node ${activeNodeId}` : 'Default')
         });
         addToast('success', 'Snapshot saved to history successfully', 'Saved');
         fetchHistory();

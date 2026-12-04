@@ -101,8 +101,18 @@ func CreateConnection(c *gin.Context) {
 		user := userVal.(*models.User)
 		if user.Node == nil || *user.Node == 0 {
 			nodeID := node.ID
+			nodeIDStr := strconv.FormatUint(uint64(nodeID), 10)
 			user.Node = &nodeID
-			db.DB.Model(user).Update("node", nodeID)
+			user.NodeID = nodeIDStr
+			nodeCopy := node
+			if !user.Admin && user.Role != "admin" && user.Role != "superadmin" {
+				models.SanitizeNodeCredentials(&nodeCopy)
+			}
+			user.NodeObj = &nodeCopy
+			db.DB.Model(user).Updates(map[string]interface{}{
+				"node":    nodeID,
+				"node_id": nodeIDStr,
+			})
 			db.DB.Model(&node).Update("active", true)
 			node.Active = true
 		}
@@ -137,7 +147,10 @@ func DeleteConnection(c *gin.Context) {
 	tx := db.DB.Begin()
 
 	// Clear active connection reference for all users using this node
-	if err := tx.Model(&models.User{}).Where("node = ?", uint(id)).Update("node", nil).Error; err != nil {
+	if err := tx.Model(&models.User{}).Where("node = ?", uint(id)).Updates(map[string]interface{}{
+		"node":    nil,
+		"node_id": "",
+	}).Error; err != nil {
 		tx.Rollback()
 		c.JSON(http.StatusInternalServerError, gin.H{"message": "Failed to update user connection references"})
 		return
@@ -170,7 +183,12 @@ func DeactivateConnection(c *gin.Context) {
 
 	tx := db.DB.Begin()
 	user.Node = nil
-	if err := tx.Model(user).Select("node").Update("node", nil).Error; err != nil {
+	user.NodeID = ""
+	user.NodeObj = nil
+	if err := tx.Model(user).Updates(map[string]interface{}{
+		"node":    nil,
+		"node_id": "",
+	}).Error; err != nil {
 		tx.Rollback()
 		c.JSON(http.StatusInternalServerError, gin.H{"message": "Failed to deactivate connection"})
 		return
@@ -221,8 +239,18 @@ func ActivateConnection(c *gin.Context) {
 
 	// Update user's active node
 	nodeID := uint(id)
+	nodeIDStr := strconv.FormatUint(uint64(nodeID), 10)
 	user.Node = &nodeID
-	if err := tx.Model(user).Update("node", nodeID).Error; err != nil {
+	user.NodeID = nodeIDStr
+	nodeCopy := node
+	if !user.Admin && user.Role != "admin" && user.Role != "superadmin" {
+		models.SanitizeNodeCredentials(&nodeCopy)
+	}
+	user.NodeObj = &nodeCopy
+	if err := tx.Model(user).Updates(map[string]interface{}{
+		"node":    nodeID,
+		"node_id": nodeIDStr,
+	}).Error; err != nil {
 		tx.Rollback()
 		c.JSON(http.StatusInternalServerError, gin.H{"message": "Failed to activate connection for user", "error": err.Error()})
 		return

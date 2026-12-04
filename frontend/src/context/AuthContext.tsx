@@ -1,6 +1,27 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import axios from 'axios';
 
+export interface UserNode {
+  id: number;
+  name?: string;
+  type?: string;
+  kong_admin_url?: string;
+  kong_proxy_url?: string;
+  netdata_url?: string;
+  kong_api_key?: string;
+  jwt_algorithm?: string;
+  jwt_key?: string;
+  jwt_secret?: string;
+  username?: string;
+  password?: string;
+  kong_version?: string;
+  health_checks?: boolean;
+  health_check_details?: unknown;
+  active?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
 export interface User {
   id: number;
   username: string;
@@ -9,10 +30,28 @@ export interface User {
   admin: boolean;
   active: boolean;
   require_password_change?: boolean;
-  node: number | null;
+  node: UserNode | null;
+  node_id?: string;
   firstName?: string;
   lastName?: string;
   avatar?: string;
+}
+
+export function getUserNodeId(
+  user?: { node?: UserNode | number | null; node_id?: string | null } | null
+): number | null {
+  if (!user) return null;
+  if (typeof user.node === 'number') {
+    return user.node > 0 ? user.node : null;
+  }
+  if (user.node && typeof user.node === 'object' && typeof user.node.id === 'number') {
+    return user.node.id > 0 ? user.node.id : null;
+  }
+  if (user.node_id) {
+    const parsed = Number(user.node_id);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+  }
+  return null;
 }
 
 interface AuthContextType {

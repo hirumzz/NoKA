@@ -71,7 +71,7 @@ export const Certificates: React.FC = () => {
 
   useEffect(() => {
     fetchCertificates();
-  }, [user?.node]);
+  }, [user?.node?.id]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {

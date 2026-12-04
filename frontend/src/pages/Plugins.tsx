@@ -129,7 +129,7 @@ export const Plugins: React.FC = () => {
   // Initial and reactive background fetch without blocking page render
   useEffect(() => {
     fetchPluginsAndResources(plugins.length === 0);
-  }, [user?.node]);
+  }, [user?.node?.id]);
 
   useEffect(() => {
     setCurrentPage(1);

@@ -26,6 +26,11 @@ func GetNotifications(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"message": "Failed to fetch notifications"})
 		return
 	}
+	for i := range notifications {
+		if notifications[i].User != nil {
+			models.SanitizeNodeCredentials(notifications[i].User.NodeObj)
+		}
+	}
 	c.JSON(http.StatusOK, notifications)
 }
 

@@ -64,6 +64,10 @@ func GetComments(c *gin.Context) {
 		return
 	}
 
+	for i := range comments {
+		models.SanitizeNodeCredentials(comments[i].User.NodeObj)
+	}
+
 	c.JSON(http.StatusOK, comments)
 }
 
@@ -121,6 +125,7 @@ func CreateComment(c *gin.Context) {
 
 	// Preload User and return
 	db.DB.Preload("User").First(&comment, comment.ID)
+	models.SanitizeNodeCredentials(comment.User.NodeObj)
 
 	username := "anonymous"
 	if user.Username != "" {
@@ -229,6 +234,7 @@ func UpdateComment(c *gin.Context) {
 	}
 
 	db.DB.Preload("User").First(&comment, comment.ID)
+	models.SanitizeNodeCredentials(comment.User.NodeObj)
 
 	username := "anonymous"
 	if user.Username != "" {

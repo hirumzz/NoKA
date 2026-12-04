@@ -1,6 +1,6 @@
 import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
-import { AuthProvider, useAuth } from './context/AuthContext';
+import { AuthProvider, useAuth, getUserNodeId } from './context/AuthContext';
 import { KongDataProvider } from './context/KongDataContext';
 import { ToastProvider } from './context/ToastContext';
 import { ConfirmProvider } from './context/ConfirmContext';
@@ -75,7 +75,7 @@ const GatewayRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => 
     return <Navigate to="/change-password" replace />;
   }
 
-  if (!user.node) {
+  if (!getUserNodeId(user)) {
     return <Navigate to="/connections" replace />;
   }
 
@@ -134,7 +134,7 @@ const GatewayAdminRoute: React.FC<{ children: React.ReactNode }> = ({ children }
     return <Navigate to="/dashboard" replace />;
   }
 
-  if (!user.node) {
+  if (!getUserNodeId(user)) {
     return <Navigate to="/connections" replace />;
   }
 

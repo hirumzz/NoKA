@@ -94,7 +94,7 @@ export const Services: React.FC = () => {
 
   useEffect(() => {
     fetchServices();
-  }, [user?.node]);
+  }, [user?.node?.id]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {

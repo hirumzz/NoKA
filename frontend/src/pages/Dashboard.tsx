@@ -145,7 +145,7 @@ export const Dashboard: React.FC = () => {
       }, interval);
       return () => clearInterval(timer);
     }
-  }, [user?.node]);
+  }, [user?.node?.id]);
 
   const fetchDashboardData = async () => {
     setError('');
