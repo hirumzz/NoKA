@@ -552,8 +552,9 @@ export const FIELD_METADATA: Record<
 const TEMPLATE_VARIABLES = [
   { tag: '{{title}}', label: 'Rule Title' },
   { tag: '{{target}}', label: 'Target / Node' },
-  { tag: '{{plugin_name}}', label: 'Plugin Name' },
+  { tag: '{{node_id}}', label: 'Node ID' },
   { tag: '{{node_name}}', label: 'Gateway Node' },
+  { tag: '{{plugin_name}}', label: 'Plugin Name' },
   { tag: '{{severity}}', label: 'Severity' },
   { tag: '{{status_code}}', label: 'Status Code' },
   { tag: '{{actor}}', label: 'Actor / User' },
@@ -739,6 +740,8 @@ export const Alerts: React.FC = () => {
   const [incidents, setIncidents] = useState<IncidentAuditLog[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [activeNode, setActiveNode] = useState<any>(null);
+  const [baseUrl, setBaseUrl] = useState<string>('');
 
   // Filters & Search
   const [searchQuery, setSearchQuery] = useState('');
@@ -798,9 +801,11 @@ export const Alerts: React.FC = () => {
     if (!formTemplate.trim()) return '';
     let sampleTarget = 'https://api.gateway.internal/v1/payments';
     let sampleStatusCode = '503';
+    let sampleNodeName = activeNode?.name || 'kong-staging-34(cluster-kong)';
     if (formSource === 'gateway_node') {
-      sampleTarget = 'kong-admin-node-01';
+      sampleTarget = activeNode?.name || 'kong-admin-node-01';
       sampleStatusCode = '500';
+      sampleNodeName = activeNode?.name || 'kong-admin-node-01';
     } else if (formSource === 'plugin_registry') {
       sampleTarget = 'pre-function';
       sampleStatusCode = '200';
@@ -818,34 +823,47 @@ export const Alerts: React.FC = () => {
     const sampleTimestamp = new Date().toISOString().replace('T', ' ').substring(0, 19) + ' UTC';
     const sampleDetails = 'Connection timeout to upstream host (ETIMEDOUT 504)';
     const sampleActor = 'devops-admin';
+    const sampleTitle = formName.trim() || 'Gateway Alert';
+    const sampleMessage = `Alert: ${sampleTitle} triggered on ${sampleTarget}`;
 
     return formTemplate
-      .replace(/\{\{title\}\}/g, formName.trim() || '5xx Outage Alert')
-      .replace(/\{\{target\}\}/g, sampleTarget)
-      .replace(/\{\{plugin_name\}\}/g, formSource === 'plugin_registry' ? 'pre-function' : sampleTarget)
-      .replace(/\{\{node_name\}\}/g, 'kong-staging-34(cluster-kong)')
-      .replace(/\{\{severity\}\}/g, formSeverity.toUpperCase())
-      .replace(/\{\{status_code\}\}/g, sampleStatusCode)
-      .replace(/\{\{actor\}\}/g, sampleActor)
-      .replace(/\{\{timestamp\}\}/g, sampleTimestamp)
-      .replace(/\{\{kong_url\}\}/g, 'http://localhost:8081')
-      .replace(/\{\{noka_url\}\}/g, 'http://localhost:1337')
-      .replace(/\{\{details\}\}/g, sampleDetails);
-  }, [formTemplate, formName, formSeverity, formSource]);
+      .replace(/\{\{\s*title\s*\}\}/gi, sampleTitle)
+      .replace(/\{\{\s*message\s*\}\}/gi, sampleMessage)
+      .replace(/\{\{\s*target\s*\}\}/gi, sampleTarget)
+      .replace(/\{\{\s*node_id\s*\}\}/gi, activeNode?.id ? String(activeNode.id) : '1')
+      .replace(/\{\{\s*node_name\s*\}\}/gi, sampleNodeName)
+      .replace(/\{\{\s*plugin_name\s*\}\}/gi, formSource === 'plugin_registry' ? 'pre-function' : sampleTarget)
+      .replace(/\{\{\s*resource_name\s*\}\}/gi, sampleTarget)
+      .replace(/\{\{\s*namespace_or_service\s*\}\}/gi, sampleNodeName)
+      .replace(/\{\{\s*cluster_or_workspace\s*\}\}/gi, 'default')
+      .replace(/\{\{\s*event\s*\}\}/gi, 'gateway_alert')
+      .replace(/\{\{\s*event_type\s*\}\}/gi, 'gateway_alert')
+      .replace(/\{\{\s*source\s*\}\}/gi, formSource)
+      .replace(/\{\{\s*category\s*\}\}/gi, formSource)
+      .replace(/\{\{\s*severity\s*\}\}/gi, formSeverity.toUpperCase())
+      .replace(/\{\{\s*status_code\s*\}\}/gi, sampleStatusCode)
+      .replace(/\{\{\s*actor\s*\}\}/gi, sampleActor)
+      .replace(/\{\{\s*timestamp\s*\}\}/gi, sampleTimestamp)
+      .replace(/\{\{\s*kong_url\s*\}\}/gi, activeNode?.kong_admin_url || 'http://localhost:8081')
+      .replace(/\{\{\s*noka_url\s*\}\}/gi, baseUrl || window.location.origin)
+      .replace(/\{\{\s*details\s*\}\}/gi, sampleDetails);
+  }, [formTemplate, formName, formSeverity, formSource, activeNode, baseUrl]);
 
   // Live Interpolated Webhook JSON Preview
   const liveWebhookJsonPreview = useMemo(() => {
     let sampleTarget = 'https://api.gateway.internal/v1/payments';
     let sampleStatusCode = '503';
+    let sampleNodeName = activeNode?.name || 'kong-staging-34(cluster-kong)';
     let sampleDetails: any = { status_code: 503, target_url: 'https://api.gateway.internal/v1/payments' };
     if (formSource === 'gateway_node') {
-      sampleTarget = 'kong-admin-node-01';
+      sampleTarget = activeNode?.name || 'kong-admin-node-01';
       sampleStatusCode = '500';
-      sampleDetails = { node_name: 'kong-admin-node-01', status: 'down' };
+      sampleNodeName = activeNode?.name || 'kong-admin-node-01';
+      sampleDetails = { node_id: activeNode?.id ? String(activeNode.id) : '1', node_name: sampleNodeName, status: 'down' };
     } else if (formSource === 'plugin_registry') {
       sampleTarget = 'pre-function';
       sampleStatusCode = '200';
-      sampleDetails = { node_id: '3', node_name: 'kong-staging-34(cluster-kong)', plugin_id: '35305d9e-7f1f-4908-8979-0b1aa00b6d2d', plugin_name: 'pre-function' };
+      sampleDetails = { node_id: activeNode?.id ? String(activeNode.id) : '1', node_name: sampleNodeName, plugin_id: '35305d9e-7f1f-4908-8979-0b1aa00b6d2d', plugin_name: 'pre-function' };
     } else if (formSource === 'ssl_cert') {
       sampleTarget = '*.api.enterprise.com (SNI)';
       sampleStatusCode = '28';
@@ -862,28 +880,41 @@ export const Alerts: React.FC = () => {
 
     const sampleTimestamp = new Date().toISOString().replace('T', ' ').substring(0, 19) + ' UTC';
     const sampleActor = 'devops-admin';
-    const finalMsg = liveInterpolatedPreview || `Alert: ${formName || 'Gateway Alert'} triggered on ${sampleTarget}`;
+    const sampleTitle = formName.trim() || 'Gateway Alert';
+    const rawMsg = liveInterpolatedPreview || `Alert: ${sampleTitle} triggered on ${sampleTarget}`;
+    // Escape string values cleanly for JSON context so quotes and newlines don't break JSON syntax
+    const jsonEscapedMsg = rawMsg.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n').replace(/\r/g, '');
 
-    if (formWebhookJson && formWebhookJson.trim()) {
+    const jsonTemplateToInterpolate = formWebhookJson?.trim() || (formTemplate?.trim().startsWith('{') ? formTemplate.trim() : '');
+
+    if (jsonTemplateToInterpolate) {
+      const interpolatedStr = jsonTemplateToInterpolate
+        .replace(/\{\{\s*title\s*\}\}/gi, sampleTitle.replace(/\\/g, '\\\\').replace(/"/g, '\\"'))
+        .replace(/\{\{\s*target\s*\}\}/gi, sampleTarget.replace(/\\/g, '\\\\').replace(/"/g, '\\"'))
+        .replace(/\{\{\s*node_id\s*\}\}/gi, activeNode?.id ? String(activeNode.id) : '1')
+        .replace(/\{\{\s*node_name\s*\}\}/gi, sampleNodeName.replace(/\\/g, '\\\\').replace(/"/g, '\\"'))
+        .replace(/\{\{\s*plugin_name\s*\}\}/gi, (formSource === 'plugin_registry' ? 'pre-function' : sampleTarget).replace(/\\/g, '\\\\').replace(/"/g, '\\"'))
+        .replace(/\{\{\s*resource_name\s*\}\}/gi, sampleTarget.replace(/\\/g, '\\\\').replace(/"/g, '\\"'))
+        .replace(/\{\{\s*namespace_or_service\s*\}\}/gi, sampleNodeName.replace(/\\/g, '\\\\').replace(/"/g, '\\"'))
+        .replace(/\{\{\s*cluster_or_workspace\s*\}\}/gi, 'default')
+        .replace(/\{\{\s*event\s*\}\}/gi, 'gateway_alert')
+        .replace(/\{\{\s*event_type\s*\}\}/gi, 'gateway_alert')
+        .replace(/\{\{\s*source\s*\}\}/gi, formSource)
+        .replace(/\{\{\s*category\s*\}\}/gi, formSource)
+        .replace(/\{\{\s*severity\s*\}\}/gi, formSeverity.toUpperCase())
+        .replace(/\{\{\s*status_code\s*\}\}/gi, sampleStatusCode)
+        .replace(/\{\{\s*actor\s*\}\}/gi, sampleActor.replace(/\\/g, '\\\\').replace(/"/g, '\\"'))
+        .replace(/\{\{\s*timestamp\s*\}\}/gi, sampleTimestamp)
+        .replace(/\{\{\s*message\s*\}\}/gi, jsonEscapedMsg)
+        .replace(/\{\{\s*kong_url\s*\}\}/gi, activeNode?.kong_admin_url || 'http://localhost:8081')
+        .replace(/\{\{\s*noka_url\s*\}\}/gi, baseUrl || window.location.origin);
+
       try {
-        let str = formWebhookJson
-          .replace(/\{\{title\}\}/g, formName.trim() || '5xx Outage Alert')
-          .replace(/\{\{target\}\}/g, sampleTarget)
-          .replace(/\{\{plugin_name\}\}/g, formSource === 'plugin_registry' ? 'pre-function' : sampleTarget)
-          .replace(/\{\{node_name\}\}/g, 'kong-staging-34(cluster-kong)')
-          .replace(/\{\{severity\}\}/g, formSeverity.toUpperCase())
-          .replace(/\{\{status_code\}\}/g, sampleStatusCode)
-          .replace(/\{\{actor\}\}/g, sampleActor)
-          .replace(/\{\{timestamp\}\}/g, sampleTimestamp)
-          .replace(/\{\{message\}\}/g, finalMsg)
-          .replace(/\{\{kong_url\}\}/g, 'http://localhost:8081')
-          .replace(/\{\{noka_url\}\}/g, 'http://localhost:1337');
-        
-        // Try parsing to pretty-print
-        const parsed = JSON.parse(str);
+        const parsed = JSON.parse(interpolatedStr);
         return JSON.stringify(parsed, null, 2);
       } catch {
-        return formWebhookJson;
+        // Even if JSON has a temporary syntax error (e.g. trailing comma or missing value), return the interpolated string!
+        return interpolatedStr;
       }
     }
 
@@ -891,13 +922,13 @@ export const Alerts: React.FC = () => {
     const defaultObj = {
       event: 'gateway_alert',
       severity: formSeverity.toUpperCase(),
-      title: formName.trim() || 'Gateway Alert',
-      message: finalMsg,
+      title: sampleTitle,
+      message: rawMsg,
       details: sampleDetails,
       timestamp: sampleTimestamp
     };
     return JSON.stringify(defaultObj, null, 2);
-  }, [formWebhookJson, liveInterpolatedPreview, formName, formSeverity, formSource]);
+  }, [formWebhookJson, formTemplate, liveInterpolatedPreview, formName, formSeverity, formSource, activeNode, baseUrl]);
 
   // ── Load Data & Persistent Caches ──
 
@@ -920,6 +951,27 @@ export const Alerts: React.FC = () => {
         } catch {
           // Fallback
         }
+      }
+
+      // 1b. Fetch active connection / node
+      try {
+        const connRes = await axios.get('/api/connections');
+        const conns = Array.isArray(connRes.data) ? connRes.data : (connRes.data?.data || []);
+        const act = conns.find((c: any) => c.active === true);
+        if (act) setActiveNode(act);
+      } catch (e) {
+        console.error('Failed to load connections:', e);
+      }
+
+      // 1c. Fetch settings baseUrl
+      try {
+        const setRes = await axios.get('/api/settings');
+        const settingsData = setRes.data?.data || setRes.data;
+        if (settingsData?.baseUrl) {
+          setBaseUrl(settingsData.baseUrl.replace(/\/+$/, ''));
+        }
+      } catch (e) {
+        console.error('Failed to load settings:', e);
       }
 
       // 2. Fetch Alert Rules from Backend DB
@@ -2095,21 +2147,30 @@ export const Alerts: React.FC = () => {
                   </div>
                   <span className="text-[10px] text-slate-400">Click any recipe card to populate form</span>
                 </div>
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 pt-1">
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5 pt-1">
                   {ALERT_RECIPES.map((recipe) => (
                     <button
                       key={recipe.id}
                       type="button"
                       onClick={() => handleApplyRecipe(recipe)}
                       title={`${recipe.description} (Click to load)`}
-                      className={`p-2.5 rounded-lg border text-left transition-all cursor-pointer flex flex-col justify-between gap-1 shadow-xs hover:scale-[1.02] active:scale-[0.98] ${recipe.badgeColor}`}
+                      className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-2 shadow-xs hover:scale-[1.01] active:scale-[0.99] ${recipe.badgeColor}`}
                     >
-                      <div className="font-bold text-[11px] leading-snug">
-                        <span>{recipe.badge}</span>
+                      <div className="space-y-1">
+                        <div className="font-bold text-xs leading-snug flex items-center gap-1.5">
+                          <span>{recipe.badge}</span>
+                        </div>
+                        <p className="text-[10px] opacity-80 line-clamp-2 leading-relaxed font-normal">
+                          {recipe.description}
+                        </p>
                       </div>
-                      <div className="flex items-center justify-between text-[9px] font-semibold opacity-75 mt-0.5">
-                        <span className="uppercase">{recipe.source.replace('_', ' ')}</span>
-                        <span className="font-extrabold uppercase">{recipe.severity}</span>
+                      <div className="flex items-center justify-between gap-2 pt-2 border-t border-current/15 text-[9px] font-bold">
+                        <span className="px-2 py-0.5 rounded-md bg-black/10 uppercase tracking-wider">
+                          {recipe.source.replace('_', ' ')}
+                        </span>
+                        <span className="px-2 py-0.5 rounded-md bg-black/15 font-extrabold uppercase tracking-wider">
+                          {recipe.severity}
+                        </span>
                       </div>
                     </button>
                   ))}
