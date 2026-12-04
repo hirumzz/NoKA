@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
-import { useAuth } from './AuthContext';
+import { useAuth, getUserNodeId } from './AuthContext';
 
 export interface KongCacheService {
   id: string;
@@ -57,8 +57,10 @@ export const KongDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [isEnriching, setIsEnriching] = useState<boolean>(false);
   const [hasLoadedInitial, setHasLoadedInitial] = useState<boolean>(false);
 
+  const activeNodeId = getUserNodeId(user);
+
   const refreshKongData = useCallback(async () => {
-    if (!user?.node) {
+    if (!activeNodeId) {
       setServices([]);
       setRoutes([]);
       setPlugins([]);
@@ -89,7 +91,7 @@ export const KongDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     } finally {
       setIsEnriching(false);
     }
-  }, [user?.node]);
+  }, [activeNodeId]);
 
   useEffect(() => {
     refreshKongData();

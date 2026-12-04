@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { useAuth, getUserNodeId } from '../context/AuthContext';
 import axios from 'axios';
 import {
   LayoutDashboard,
@@ -142,9 +142,10 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
       setConnections(conns);
       
       // Determine active node: prioritize user.node, then conn.active
+      const userNodeId = getUserNodeId(user);
       let active: ConnectionNode | undefined;
-      if (user.node) {
-        active = conns.find((c) => c.id === Number(user.node));
+      if (userNodeId) {
+        active = conns.find((c) => c.id === userNodeId);
       }
       if (!active) {
         active = conns.find((c) => c.active === true);
@@ -189,7 +190,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
 
   const isAdmin = user?.admin || user?.role === 'admin' || user?.role === 'superadmin';
 
-  const hasActiveNode = Boolean(activeNode || user?.node);
+  const hasActiveNode = Boolean(activeNode || getUserNodeId(user));
 
   interface SidebarItem {
     path: string;
@@ -338,7 +339,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
 
         {/* Version Footer */}
         <div className="p-4 bg-brand-royal-dark/40 border-t border-white/5 flex items-center justify-between text-[10px] font-semibold">
-          <span className="text-brand-primary">NOKA v2.17.12</span>
+          <span className="text-brand-primary">NOKA v2.17.14</span>
         </div>
       </aside>
 
@@ -469,7 +470,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
                 <div className="absolute right-0 mt-2 w-48 bg-white border border-border-light rounded-lg shadow-lg py-1 z-30">
                   <div className="px-4 py-2 border-b border-border-light">
                     <span className="text-[10px] font-bold text-text-muted uppercase tracking-wider block">NOKA Engine</span>
-                    <span className="text-[9px] text-text-muted/80 block mt-0.5">v2.17.13 • Enterprise Ready</span>
+                    <span className="text-[9px] text-text-muted/80 block mt-0.5">v2.17.14 • Enterprise Ready</span>
                   </div>
                   <button
                     onClick={handleLogout}

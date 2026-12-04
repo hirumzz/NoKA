@@ -70,7 +70,7 @@ export const Consumers: React.FC = () => {
 
   useEffect(() => {
     fetchConsumers();
-  }, [user?.node]);
+  }, [user?.node?.id]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {

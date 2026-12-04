@@ -63,7 +63,7 @@ export const KeySets: React.FC = () => {
 
   useEffect(() => {
     fetchKeySets();
-  }, [user?.node]);
+  }, [user?.node?.id]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {

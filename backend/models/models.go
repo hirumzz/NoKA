@@ -1,6 +1,7 @@
 package models
 
 import (
+	"strconv"
 	"time"
 
 	"gorm.io/datatypes"
@@ -23,16 +24,55 @@ type User struct {
 	ActivationToken            string     `gorm:"column:activationToken" json:"-"`
 	RequirePasswordChange      bool       `gorm:"column:require_password_change;default:false" json:"require_password_change"`
 	TemporaryPasswordExpiresAt *time.Time `gorm:"column:temp_password_expires_at" json:"temp_password_expires_at,omitempty"`
-	Node                       *uint      `gorm:"column:node" json:"node"`
+	Node                       *uint      `gorm:"column:node" json:"-"`
+	NodeObj                    *KongNode  `gorm:"-" json:"node"`
 	CreatedAt                  time.Time  `gorm:"column:createdAt" json:"createdAt"`
 	UpdatedAt             time.Time  `gorm:"column:updatedAt" json:"updatedAt"`
-	CreatedUserID         *uint      `gorm:"column:createdUserId" json:"createdUserId,omitempty"`
-	UpdatedUserID         *uint      `gorm:"column:updatedUserId" json:"updatedUserId,omitempty"`
+	CreatedUserID         *uint      `gorm:"column:createdUserId" json:"createdUser"`
+	UpdatedUserID         *uint      `gorm:"column:updatedUserId" json:"updatedUser"`
 	Passports             []Passport `gorm:"foreignKey:UserID" json:"-"`
 }
 
 func (User) TableName() string {
 	return "konga_users"
+}
+
+// SanitizeNodeCredentials strips sensitive connection credentials from a KongNode copy/pointer.
+func SanitizeNodeCredentials(n *KongNode) {
+	if n == nil {
+		return
+	}
+	n.KongAPIKey = ""
+	n.Password = ""
+	n.JWTSecret = ""
+	n.JWTKey = ""
+	n.Username = ""
+}
+
+// AfterFind populates the User.NodeObj relation and normalizes User.NodeID to match master contract.
+func (u *User) AfterFind(tx *gorm.DB) error {
+	if u.Node == nil || *u.Node == 0 {
+		u.NodeObj = nil
+		if u.NodeID == "0" {
+			u.NodeID = ""
+		}
+		return nil
+	}
+
+	var node KongNode
+	if err := tx.Session(&gorm.Session{NewDB: true}).First(&node, *u.Node).Error; err != nil {
+		u.NodeObj = nil
+		return nil
+	}
+
+	if u.NodeID == "" {
+		u.NodeID = strconv.FormatUint(uint64(*u.Node), 10)
+	}
+	if !u.Admin && u.Role != "admin" && u.Role != "superadmin" {
+		SanitizeNodeCredentials(&node)
+	}
+	u.NodeObj = &node
+	return nil
 }
 
 // Passport represents the konga_passports table
@@ -72,8 +112,8 @@ type KongNode struct {
 	Active             bool      `gorm:"column:active;default:false" json:"active"`
 	CreatedAt          time.Time `gorm:"column:createdAt" json:"createdAt"`
 	UpdatedAt          time.Time `gorm:"column:updatedAt" json:"updatedAt"`
-	CreatedUserID      *uint     `gorm:"column:createdUserId" json:"createdUserId,omitempty"`
-	UpdatedUserID      *uint     `gorm:"column:updatedUserId" json:"updatedUserId,omitempty"`
+	CreatedUserID      *uint     `gorm:"column:createdUserId" json:"createdUser"`
+	UpdatedUserID      *uint     `gorm:"column:updatedUserId" json:"updatedUser"`
 }
 
 func (KongNode) TableName() string {

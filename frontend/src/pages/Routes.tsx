@@ -105,7 +105,7 @@ export const Routes: React.FC = () => {
 
   useEffect(() => {
     fetchRoutesAndServices();
-  }, [user?.node]);
+  }, [user?.node?.id]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {

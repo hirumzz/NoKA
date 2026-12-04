@@ -12,7 +12,7 @@ import {
   Info,
   Shield
 } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
+import { useAuth, getUserNodeId, type UserNode } from '../context/AuthContext';
 import { useConfirm } from '../context/ConfirmContext';
 import { validatePassword } from '../utils/passwordValidation';
 
@@ -26,7 +26,8 @@ interface UserData {
   firstName?: string;
   lastName?: string;
   avatar?: string;
-  node?: number; // Active connection ID
+  node?: UserNode | number | null; // Active connection object (or legacy ID)
+  node_id?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -40,7 +41,7 @@ interface ConnectionData {
 export const UserProfile: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { user: currentUser } = useAuth();
+  const { user: currentUser, setUser: setAuthUser } = useAuth();
   const { confirm } = useConfirm();
   
   const [user, setUser] = useState<UserData | null>(null);
@@ -81,7 +82,7 @@ export const UserProfile: React.FC = () => {
       setLastName(data.lastName || '');
       setEmail(data.email || '');
       setAvatar(data.avatar || '');
-      setActiveConnection(data.node || '');
+      setActiveConnection(getUserNodeId(data) ?? '');
       setIsActive(data.active);
       setRole(data.role || 'admin');
     } catch (err: any) {
@@ -131,7 +132,7 @@ export const UserProfile: React.FC = () => {
     setError('');
     setSuccess('');
     try {
-      await axios.patch(`/api/users/${id}`, {
+      const response = await axios.patch(`/api/users/${id}`, {
         username,
         firstName,
         lastName,
@@ -142,6 +143,9 @@ export const UserProfile: React.FC = () => {
         role,
         password: password || undefined
       });
+      if (currentUser?.id === Number(id) && response.data) {
+        setAuthUser(response.data);
+      }
       
       setSuccess('User updated successfully');
       setEditMode(false);
